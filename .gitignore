@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+*.egg-info/
+dist/
+build/
+.DS_Store
+
+# Risultati degli esperimenti (si versionano solo i report curati a mano)
+results/*
+!results/.gitkeep
+
+# Repository di riferimento clonato (ha un suo .git)
+references/AutoAgents/

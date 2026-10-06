@@ -1,0 +1,28 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "dmas"
+version = "0.1.0"
+description = "Dynamic Multi-Agent System: runtime di orchestrazione dinamica per sistemi multi-agente LLM (tesi di laurea)"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+# Download di HumanEval / MBPP / GSM8K da Hugging Face
+datasets = ["datasets>=2.19"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+dmas = "dmas.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dmas"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
