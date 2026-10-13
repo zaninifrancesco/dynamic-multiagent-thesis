@@ -1,0 +1,10 @@
+{"id": "bm/1", "question": "A bakery makes 48 muffins per tray. It bakes 7 trays in the morning and 5 trays in the afternoon. It sells 3/4 of all the muffins and gives away 20 of the remaining ones. How many muffins are left?", "gold": 124}
+{"id": "bm/2", "question": "Maria reads 25 pages per day on each weekday (Monday to Friday) and 40 pages per day on each weekend day (Saturday and Sunday). A book has 900 pages. After reading for exactly 3 full weeks, how many pages of the book are still unread?", "gold": 285}
+{"id": "bm/3", "question": "A train travels 120 km at 60 km/h and then 90 km at 45 km/h. What is its average speed over the whole trip, in km/h?", "gold": 52.5}
+{"id": "bm/4", "question": "Tom buys 3 notebooks at $2.50 each and 4 pens at $1.20 each. He pays with a $20 bill. How many dollars of change does he receive?", "gold": 7.7}
+{"id": "bm/5", "question": "The sum of three consecutive integers is 72. What is the largest of the three?", "gold": 25}
+{"id": "bm/6", "question": "A tank holds 500 liters. A pipe fills it at 15 liters per minute while a leak drains 5 liters per minute at the same time. Starting from empty, how many minutes does it take to fill the tank?", "gold": 50}
+{"id": "bm/7", "question": "A shirt costs $80. It is discounted by 25%, and then the discounted price is reduced by a further 10%. What is the final price in dollars?", "gold": 54}
+{"id": "bm/8", "question": "Anna is twice as old as Ben. In 6 years the sum of their ages will be 42. How old is Anna now?", "gold": 20}
+{"id": "bm/9", "question": "A rectangle has a perimeter of 54 cm, and its length is 3 cm more than twice its width. What is its area in square centimeters?", "gold": 152}
+{"id": "bm/10", "question": "In a class of 32 students, 3/8 play football and 1/4 play basketball. No student plays both sports. How many students play neither sport?", "gold": 12}
