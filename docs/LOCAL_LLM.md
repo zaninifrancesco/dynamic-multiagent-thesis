@@ -1,0 +1,73 @@
+# Modello locale (Unsloth / llama.cpp)
+
+Il runtime parla con **qualsiasi endpoint OpenAI-compatibile** (`POST {DMAS_BASE_URL}/chat/completions`). In locale
+ci sono due modi equivalenti per servire un modello GGUF; entrambi usano `llama-server` di llama.cpp.
+
+## Opzione A – Unsloth Studio
+
+```bash
+unsloth run -hf unsloth/Qwen3.5-4B-MTP-GGUF --gguf-variant UD-Q4_K_XL --parallel 4
+```
+
+- Porta di default **8888** → `DMAS_BASE_URL=http://127.0.0.1:8888/v1`.
+- `--parallel N` = slot di decodifica paralleli (il default di `unsloth run` è 4).
+- `--max-seq-length` = contesto in token (0 = default del modello).
+- Unsloth genera una **API key** all'avvio (etichetta `--api-key-name`, default `cli`): copiala in `DMAS_API_KEY`.
+  Verifica con `dmas doctor`.
+
+> Nota: durante lo sviluppo l'endpoint è stato validato direttamente con `llama-server` (opzione B). Se con
+> Unsloth Studio `dmas doctor` fallisce, controlla porta e API key.
+
+## Opzione B – `llama-server` diretto (usata per gli esperimenti del pilot)
+
+```bash
+scripts/start_llama_server.sh 8080     # usa ~/.unsloth/llama.cpp/build/bin/llama-server e il GGUF in cache
+```
+
+Variabili: `DMAS_GGUF` (percorso modello), `DMAS_PARALLEL` (slot, default 2), `DMAS_CTX_PER_SLOT` (default 8192),
+`LLAMA_SERVER_BIN`. Poi in `.env`: `DMAS_BASE_URL=http://127.0.0.1:8080/v1`, `DMAS_API_KEY=none`.
+
+Il server deve restare in esecuzione in un terminale separato (o in background). Per fermarlo: `Ctrl+C`
+oppure `pkill llama-server`.
+
+## Parametri che contano
+
+| Parametro | Dove | Consiglio |
+|---|---|---|
+| Slot paralleli | `--parallel` | ≥ `DMAS_MAX_CONCURRENCY` del client. Su macchine con poca RAM tieni 1–2 |
+| Contesto per slot | `--ctx-size / parallel` | ≥ 8192: i prompt del critic e dei nodi a valle sono lunghi |
+| `DMAS_MAX_CONCURRENCY` | `.env` | richieste HTTP in volo (≤ slot) |
+| `--concurrency` di `dmas bench` | CLI | problemi in parallelo; con modello locale 1–2 |
+| `DMAS_EXTRA_BODY` | `.env` | `{"chat_template_kwargs": {"enable_thinking": false}}` disattiva il *thinking* di Qwen3.x |
+| `DMAS_MAX_TOKENS` | `.env` | tetto per risposta (2048). Riducilo (es. 1024) per limitare i CoT fuori controllo |
+
+### Thinking mode
+
+Qwen3.x può emettere un blocco di ragionamento (`<think>…</think>`) prima della risposta. Con un modello da 4B su
+hardware modesto allunga i tempi di molto. `DMAS_EXTRA_BODY` lo disattiva; in ogni caso il client **rimuove** i
+blocchi `<think>` dall'output (`strip_thinking`) e il parsing è tollerante.
+
+## Prestazioni osservate (macchina di sviluppo)
+
+| | |
+|---|---|
+| Hardware | Apple M3, **8 GB RAM**, macOS |
+| Modello | Qwen3.5-4B, quantizzazione `UD-Q4_K_XL` (GGUF) |
+| Velocità di generazione | ~13–16 tok/s con 1 richiesta; **~5–6 tok/s per richiesta** con 2 in parallelo |
+| Prompt processing | ~70–125 tok/s |
+
+Con 8 GB di RAM il modello compete con il resto del sistema: chiudere le applicazioni pesanti migliora molto i
+tempi. **Implicazione per gli esperimenti**: ogni chiamata LLM costa secondi; il sistema `dynamic` fa 6–25
+chiamate per problema, quindi un esperimento da 100 problemi × 5 sistemi richiede **ore**. Pianifica i run in
+background (sono riprendibili) e usa `--limit` per i pilot. Vedi `docs/EXPERIMENTS.md`.
+
+## Risoluzione dei problemi
+
+| Sintomo | Causa probabile | Rimedio |
+|---|---|---|
+| `dmas doctor`: endpoint non raggiungibile | server spento / porta errata | avvia il server, controlla `DMAS_BASE_URL` |
+| HTTP 401 | API key sbagliata | `DMAS_API_KEY` |
+| HTTP 503 `Loading model` | il modello si sta ancora caricando | attendi ~30–60 s |
+| Risposte vuote o con `<think>` | thinking attivo | imposta `DMAS_EXTRA_BODY` |
+| Molti `failed` nel report | timeout / server sovraccarico | riduci `--concurrency`, alza `DMAS_TIMEOUT` |
+| Run lentissime | RAM insufficiente / swap | chiudi app, riduci `--parallel` e il contesto |
