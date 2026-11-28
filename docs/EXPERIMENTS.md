@@ -2,6 +2,10 @@
 
 Come si valutano le ipotesi H1–H4 (README) in modo rigoroso e riproducibile.
 
+**Obiettivo dello studio:** capire *quando* il MAS dinamico aiuta rispetto a `direct` / `cot` / `react` /
+`static_mas` (e a che costo), non “vincere una leaderboard”. I run piccoli (pilot, smoke) validano la
+pipeline; le conclusioni su H1–H4 richiedono N adeguato e più seed.
+
 ## 1. Disegno
 
 **Confronto A/B appaiato.** Ogni sistema risolve **gli stessi problemi** con lo **stesso modello**, lo stesso
@@ -19,21 +23,27 @@ tasso di fallimenti (`failed` + `budget_exceeded`).
 
 ## 2. Protocollo consigliato
 
-1. **Smoke test** (offline): `pytest`, poi `dmas bench --mock --limit 1` per verificare la pipeline.
-2. **Pilot** (`builtin-*`, 5+5 problemi): serve a trovare bug e failure mode, **non** a concludere.
-3. **Esperimento principale**: `humaneval` + `gsm8k`, N ≥ 100 per benchmark, 5 sistemi, ≥ 3 seed.
+1. **Smoke test** (offline): `.venv/bin/python -m pytest`, poi
+   `.venv/bin/dmas bench --mock --limit 1` per verificare la pipeline.
+2. **Pilot locale** (`builtin-*`, 5+5): bug e failure mode, **non** conclusioni.
+   Stato: `results/pilot_builtin_qwen35-4b/` ancora **parziale** (8/50 job).
+3. **Smoke remoto / mini A/B** (opzionale, stesso disegno con N piccolo): es.
+   `results/groq_smoke_ab/` — Groq `openai/gpt-oss-120b`, builtin-code+math, limit 3, seed 0, 5 solver
+   (28 nov 2026). Headline: singles 100%, `dynamic`/`static_mas` 66.7% aggregato; su code i MAS
+   soffrono anche di **HTTP 429 TPM** (~8k tok/min) e codice non-ASCII. Vedi README → Risultati.
+4. **Esperimento principale**: `humaneval` + `gsm8k`, N ≥ 100 per benchmark, 5 sistemi, ≥ 3 seed.
    ```bash
-   dmas bench --benchmarks humaneval,gsm8k --limit 100 --seed 0 --concurrency 2 --out results/main_s0
-   dmas bench --benchmarks humaneval,gsm8k --limit 100 --seed 1 --concurrency 2 --out results/main_s1
+   .venv/bin/dmas bench --benchmarks humaneval,gsm8k --limit 100 --seed 0 --concurrency 2 --out results/main_s0
+   .venv/bin/dmas bench --benchmarks humaneval,gsm8k --limit 100 --seed 1 --concurrency 2 --out results/main_s1
    ```
-4. **Ablation** sugli stessi problemi:
+5. **Ablation** sugli stessi problemi:
    ```bash
-   dmas bench --benchmarks humaneval,gsm8k --limit 100 --seed 0 --out results/ablation \
+   .venv/bin/dmas bench --benchmarks humaneval,gsm8k --limit 100 --seed 0 --out results/ablation \
        --solvers dynamic,dynamic_nocritic,dynamic_nodag,dynamic_static_agents,dynamic_planreview
    ```
-5. **Analisi qualitativa** delle tracce (§5) su un campione stratificato di successi e fallimenti.
+6. **Analisi qualitativa** delle tracce (§5) su un campione stratificato di successi e fallimenti.
 
-I run sono riprendibili: se il server cade, rilancia lo stesso comando.
+I run sono riprendibili: se il server cade (o un 429 esaurisce i retry), rilancia lo stesso comando.
 
 ## 3. Statistica
 
@@ -63,6 +73,7 @@ descrittivi o applicare Holm–Bonferroni; (ii) con N piccolo gli IC sono larghi
 | **Equità del budget** | lo stesso `Budget` per tutti; i `budget_exceeded` contano come errore e sono riportati |
 | **Sandbox non sicura** | eseguire solo benchmark noti; per codice non fidato usare container |
 | **Un solo modello** | ripetere con modelli di taglia diversa (roadmap) |
+| **Rate limit provider remoto** (es. Groq TPM/RPM → HTTP 429) | concurrency bassa; backoff; trattare i fallimenti 429 come artefatto di infrastruttura, non come “il modello sbaglia” |
 
 ## 5. Analisi qualitativa dei failure mode
 
@@ -91,5 +102,6 @@ print(c)
 ## 6. Riproducibilità
 
 `results/<run>/config.json` registra versione di `dmas`, Python, benchmark, sistemi, limit, seed, budget e
-configurazione del modello (senza API key). Per citare un risultato: riportare il commit/versione, il
-GGUF esatto (nome e quantizzazione) e i parametri di `llama-server`.
+configurazione del modello (senza API key). Per citare un risultato: riportare il commit/versione,
+e per locale il GGUF esatto + parametri di `llama-server`, oppure per remoto `base_url` + `model` (es. Groq
+`openai/gpt-oss-120b`).

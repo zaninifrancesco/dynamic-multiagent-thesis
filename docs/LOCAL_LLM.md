@@ -26,12 +26,17 @@ DMAS_MAX_CONCURRENCY=4
 DMAS_TIMEOUT=120
 ```
 
-Smoke-test:
+Smoke-test (preferisci il binario del venv):
 
 ```bash
-dmas doctor
-dmas solve "Quanto fa 17*19?" --domain math --solver cot
+.venv/bin/dmas doctor
+.venv/bin/dmas solve "Quanto fa 17*19?" --domain math --solver cot
 ```
+
+**Rate limit Groq:** sui run multi-agente (molte chiamate/token) compaiono HTTP **429 TPM/RPM**
+(es. ~8000 tok/min sul tier on_demand osservato nel mini A/B). Usa `--concurrency 1`, riduci
+`DMAS_MAX_CONCURRENCY`, e tratta i fallimenti 429 come vincolo di quota, non come accuratezza del modello.
+Il client già ritenta su 429; un backoff più aggressivo è hardening opzionale (roadmap).
 
 ## Modello locale (Unsloth / llama.cpp)
 
@@ -95,13 +100,23 @@ tempi. **Implicazione per gli esperimenti**: ogni chiamata LLM costa secondi; il
 chiamate per problema, quindi un esperimento da 100 problemi × 5 sistemi richiede **ore**. Pianifica i run in
 background (sono riprendibili) e usa `--limit` per i pilot. Vedi `docs/EXPERIMENTS.md`.
 
+## CLI e virtualenv
+
+Dopo `uv pip install -e .` il comando è `.venv/bin/dmas`. Se sposti la cartella del repo, gli script
+`activate*` possono restare con un `VIRTUAL_ENV` vecchio: `source .venv/bin/activate` allora non mette
+il `bin/` giusto sul `PATH`. Correggi il path negli `activate*` oppure ricrea il venv
+(`uv venv --clear && uv pip install -e ".[dev]"`), oppure invoca sempre `.venv/bin/dmas` /
+`.venv/bin/python -m pytest`.
+
 ## Risoluzione dei problemi
 
 | Sintomo | Causa probabile | Rimedio |
 |---|---|---|
+| `dmas`: command not found | venv non attivo / `VIRTUAL_ENV` stale | `.venv/bin/dmas` o fix `activate*` (path attuale) |
 | `dmas doctor`: endpoint non raggiungibile | server spento / porta errata | avvia il server, controlla `DMAS_BASE_URL` |
 | HTTP 401 | API key sbagliata | `DMAS_API_KEY` |
+| HTTP 429 (Groq TPM/RPM) | troppe chiamate/token al minuto | `--concurrency 1`, attendi, riprendi il run |
 | HTTP 503 `Loading model` | il modello si sta ancora caricando | attendi ~30–60 s |
-| Risposte vuote o con `<think>` | thinking attivo | imposta `DMAS_EXTRA_BODY` |
-| Molti `failed` nel report | timeout / server sovraccarico | riduci `--concurrency`, alza `DMAS_TIMEOUT` |
-| Run lentissime | RAM insufficiente / swap | chiudi app, riduci `--parallel` e il contesto |
+| Risposte vuote o con `<think>` | thinking attivo | imposta `DMAS_EXTRA_BODY` (solo locale Qwen) |
+| Molti `failed` nel report | timeout / sovraccarico / 429 | riduci concurrency, alza `DMAS_TIMEOUT` |
+| Run lentissime (locale) | RAM insufficiente / swap | chiudi app, riduci `--parallel` e il contesto |

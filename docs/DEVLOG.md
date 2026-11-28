@@ -94,8 +94,26 @@ reporting su dati reali. Nota: con `n=1–2` gli intervalli di Wilson sono enorm
 conclusione statistica è possibile**, e il pilot (≤10 problemi per benchmark) non l'avrebbe consentita nemmeno
 completo; serve a validare il sistema, non a confermare H1–H3.
 
-## 5. Stato e prossimi passi
+## 5. Groq remoto + mini A/B + fix venv (28 nov 2026)
 
-Vedi README → Roadmap. In sintesi: esperimento principale su HumanEval/GSM8K con più seed, ablation completa,
-analisi dei failure mode sulle tracce, gate di complessità (decidere *quando* usare il MAS), dynamic memory e
-riuso di agenti, confronto tra taglie di modello.
+- **Client OpenAI-compat** già provider-agnostico: con `.env`
+  `DMAS_BASE_URL=https://api.groq.com/openai/v1`, `DMAS_API_KEY`, `DMAS_MODEL=openai/gpt-oss-120b`,
+  `DMAS_EXTRA_BODY=` (vuoto) → `dmas doctor` e solve OK su Groq. Documentato in `docs/LOCAL_LLM.md` e
+  `.env.example` (PR #1).
+- **Fix path venv**: dopo lo spostamento del repo da `AI_LearningProjects/…` a
+  `Desktop/dev/dynamic-multiagent-thesis`, gli script `activate*` puntavano ancora al vecchio
+  `VIRTUAL_ENV` → `dmas` “not found” nonostante `.venv/bin/dmas` esistesse. Path aggiornato al repo
+  corrente; uso consigliato: `.venv/bin/dmas` / `.venv/bin/python -m pytest`.
+- **Mini A/B** (`results/groq_smoke_ab/`): builtin-code+math, limit 3, seed 0, solver
+  direct/cot/react/static_mas/dynamic, concurrency 1, modello `openai/gpt-oss-120b`. Aggregato (n=6):
+  singles **100%**; `dynamic` e `static_mas` **66.7%** (su code 1/3); `dynamic` ~6 chiamate / ~5600 token
+  medi vs ~1 chiamata / ~450–580 token dei singoli. Fallimenti MAS su code legati anche a **HTTP 429 TPM**
+  (limite ~8000 tok/min) e a codice con caratteri Unicode (SyntaxError). Math: tutti 100%.
+  **Nessuna conclusione su H1–H3**: N=3 per benchmark, task facili, artefatti di quota. Utile per H4
+  (costo) e per hardening opzionale (backoff 429, sanificazione codice).
+
+## 6. Stato e prossimi passi
+
+Vedi README → Roadmap. Priorità: esperimenti/analisi (pilot locale o HumanEval/GSM8K + seed, ablation,
+failure mode). Hardening 429/sanitizzazione codice solo se blocca i run. Dynamic memory resta futuro.
+Obiettivo: misurare *quando* il dinamico aiuta vs baseline, non una leaderboard.
