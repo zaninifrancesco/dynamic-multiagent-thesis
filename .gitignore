@@ -12,5 +12,7 @@ build/
 results/*
 !results/.gitkeep
 
-# Repository di riferimento clonato (ha un suo .git)
-references/AutoAgents/
+# Materiale locale (PDF, clone di riferimento, slide) — resta su disco, non in git
+papers/
+references/
+slides/
