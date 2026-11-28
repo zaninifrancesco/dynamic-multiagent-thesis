@@ -6,7 +6,9 @@ minimo privilegio), li esegue sotto la supervisione di un **control plane** (cri
 viene **valutato in A/B** contro modelli singoli (Direct / CoT / ReAct) e contro un sistema multi-agente a ruoli
 statici.
 
-Tutto gira **in locale** su un modello servito da Unsloth / llama.cpp (nessuna API a pagamento).
+Di default gira **in locale** su un modello servito da Unsloth / llama.cpp. Lo stesso client
+OpenAI-compatibile funziona anche con provider remoti (es. **Groq**): vedi
+[`docs/LOCAL_LLM.md`](docs/LOCAL_LLM.md#provider-remoto--groq).
 
 > **Stato attuale:** runtime completo e funzionante, 48 test automatici, verificato end-to-end su un modello reale
 > (Qwen3.5-4B in locale). Il pilot sperimentale è **parziale** (vedi [Risultati](#-risultati-del-pilot) e
@@ -146,8 +148,8 @@ Dettaglio completo (protocolli, prompt, decisioni di design, garanzie) in
 
 ## 🚀 Quick start
 
-Prerequisiti: macOS/Linux, Python ≥ 3.10, [`uv`](https://docs.astral.sh/uv/) (o `pip`), e un modello locale servito
-via API OpenAI-compatibile (Unsloth Studio o `llama-server`).
+Prerequisiti: macOS/Linux, Python ≥ 3.10, [`uv`](https://docs.astral.sh/uv/) (o `pip`), e un endpoint
+OpenAI-compatibile (modello locale Unsloth/`llama-server`, oppure remoto es. Groq).
 
 ```bash
 cd dynamic-multiagent-thesis
@@ -158,18 +160,24 @@ uv pip install -e ".[dev,datasets]"
 source .venv/bin/activate
 
 # 2) configurazione
-cp .env.example .env            # poi modifica DMAS_BASE_URL / DMAS_API_KEY
+cp .env.example .env            # poi modifica DMAS_BASE_URL / DMAS_API_KEY / DMAS_MODEL
 
-# 3) avvia il modello locale (scegli UNA delle due vie)
+# 3a) modello locale (scegli UNA delle due vie)
 unsloth run -hf unsloth/Qwen3.5-4B-MTP-GGUF --gguf-variant UD-Q4_K_XL --parallel 4   # Unsloth Studio, porta 8888
 scripts/start_llama_server.sh 8080                                                    # llama-server diretto, porta 8080
+
+# 3b) oppure Groq remoto (nessun server locale): in .env imposta
+#     DMAS_BASE_URL=https://api.groq.com/openai/v1
+#     DMAS_API_KEY=<chiave da https://console.groq.com/keys>
+#     DMAS_MODEL=openai/gpt-oss-120b
+#     DMAS_EXTRA_BODY=
 
 # 4) verifica
 dmas doctor
 pytest                          # 48 test, non richiedono il modello
 ```
 
-Dettagli, API key di Unsloth, scelta dei parametri (slot paralleli, contesto): [`docs/LOCAL_LLM.md`](docs/LOCAL_LLM.md).
+Dettagli (Unsloth, llama-server, Groq, parametri): [`docs/LOCAL_LLM.md`](docs/LOCAL_LLM.md).
 
 ---
 

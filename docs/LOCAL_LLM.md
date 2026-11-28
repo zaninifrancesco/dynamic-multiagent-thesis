@@ -1,7 +1,41 @@
-# Modello locale (Unsloth / llama.cpp)
+# Endpoint LLM (locale Unsloth / llama.cpp, o remoto OpenAI-compat)
 
-Il runtime parla con **qualsiasi endpoint OpenAI-compatibile** (`POST {DMAS_BASE_URL}/chat/completions`). In locale
-ci sono due modi equivalenti per servire un modello GGUF; entrambi usano `llama-server` di llama.cpp.
+Il runtime parla con **qualsiasi endpoint OpenAI-compatibile** (`POST {DMAS_BASE_URL}/chat/completions`).
+Variabili usate dal client (`src/dmas/config.py` → `LLMConfig.from_env()`):
+
+| Variabile | Ruolo |
+|---|---|
+| `DMAS_BASE_URL` | base URL OpenAI-compat (senza slash finale; il client aggiunge `/chat/completions`) |
+| `DMAS_API_KEY` | Bearer token (API key del provider) |
+| `DMAS_MODEL` | id modello |
+| `DMAS_EXTRA_BODY` | JSON opzionale mergeato nel body (solo se il provider lo supporta) |
+
+Non ci sono alias `OPENAI_*` / `GROQ_*`: la chiave va sempre in `DMAS_API_KEY`.
+
+## Provider remoto – Groq
+
+Groq espone un'API OpenAI-compatibile. Nessuna modifica al codice: basta il `.env`.
+
+```bash
+# .env (copia da .env.example e adatta)
+DMAS_BASE_URL=https://api.groq.com/openai/v1
+DMAS_API_KEY=gsk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx   # da https://console.groq.com/keys
+DMAS_MODEL=openai/gpt-oss-120b
+DMAS_EXTRA_BODY=          # lascia vuoto: non inviare chat_template_kwargs di Qwen
+DMAS_MAX_CONCURRENCY=4
+DMAS_TIMEOUT=120
+```
+
+Smoke-test:
+
+```bash
+dmas doctor
+dmas solve "Quanto fa 17*19?" --domain math --solver cot
+```
+
+## Modello locale (Unsloth / llama.cpp)
+
+In locale ci sono due modi equivalenti per servire un modello GGUF; entrambi usano `llama-server` di llama.cpp.
 
 ## Opzione A – Unsloth Studio
 
