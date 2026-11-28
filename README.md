@@ -25,13 +25,12 @@ OpenAI-compatibile funziona anche con provider remoti (es. **Groq**): vedi
 2. [Architettura in breve](#-architettura-in-breve)
 3. [Quick start](#-quick-start)
 4. [Uso (CLI e API Python)](#-uso)
-5. [Sistemi confrontati e ablation](#-sistemi-confrontati-e-ablation)
-6. [Benchmark e metriche](#-benchmark-e-metriche)
-7. [Risultati sperimentali](#-risultati-sperimentali)
-8. [Struttura del repository](#-struttura-del-repository)
-9. [Relazione con AutoAgents](#-relazione-con-autoagents)
-10. [Limiti noti](#-limiti-noti)
-11. [Roadmap](#-roadmap)
+5. [Valutazione](#-valutazione)
+6. [Risultati sperimentali](#-risultati-sperimentali)
+7. [Struttura del repository](#-struttura-del-repository)
+8. [Relazione con AutoAgents](#-relazione-con-autoagents)
+9. [Limiti noti](#-limiti-noti)
+10. [Roadmap](#-roadmap)
 
 Documentazione di dettaglio: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) ·
 [`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md) · [`docs/LOCAL_LLM.md`](docs/LOCAL_LLM.md) ·
@@ -51,18 +50,8 @@ con quattro componenti principali:
 | 3 | **Control plane**: Observer/Critic con backtracking ed esecuzione sicura contro loop ed error cascade | [`supervisor.py`](src/dmas/supervisor.py), [`orchestrator.py`](src/dmas/orchestrator.py), `Budget` in [`llm/base.py`](src/dmas/llm/base.py) |
 | 4 | **Valutazione comparativa (A/B)** contro modelli singoli (CoT/ReAct) e MAS a ruoli statici | [`baselines/`](src/dmas/baselines), [`runner.py`](src/dmas/runner.py), [`stats.py`](src/dmas/stats.py) |
 
-**Ipotesi** (da verificare, non da assumere):
-
-- **H1** – A parità di modello, un MAS con decomposizione + agenti generati migliora l'accuratezza rispetto a un
-  singolo modello (CoT/ReAct) sui task multi-step.
-- **H2** – La generazione dinamica degli agenti batte un MAS a ruoli statici hardcoded.
-- **H3** – Il control plane (critic + backtracking + budget) riduce gli errori a cascata e i fallimenti per loop.
-- **H4** – Il guadagno ha un costo: più chiamate/token/latenza. Quanto? È accettabile? (curva costo/accuratezza)
-
-Le ipotesi vanno **misurate**, non assunte: lo studio chiede *quando* il dinamico aiuta (e a che costo),
-non di battere una classifica. Con un modello piccolo locale (4B) e anche su smoke remoti le prime evidenze
-(vedi [Risultati](#-risultati-sperimentali)) mostrano failure mode tipici (loop, conflitti, amplificazione di
-errori) e costi alti.
+Le aspettative misurabili (**H1–H4**) e il protocollo di confronto sono in [Valutazione](#-valutazione).
+Le prime evidenze (pilot locale e smoke Groq) sono in [Risultati](#-risultati-sperimentali).
 
 ---
 
@@ -178,39 +167,68 @@ asyncio.run(main())
 
 ---
 
-## ⚖️ Sistemi confrontati e ablation
+## 📐 Valutazione
 
-| Nome | Descrizione | Chiamate tipiche |
+Obiettivo: capire **quando** il MAS dinamico aiuta rispetto ai baseline (e a che costo), non vincere una
+leaderboard. Dettaglio metodologico: [`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md).
+
+### Cosa misuriamo
+
+Per ogni coppia (sistema, problema):
+
+| Famiglia | Metriche |
+|---|---|
+| **Accuratezza** | pass@1 (codice) / exact numeric match (math); stato `ok / degraded / failed / budget_exceeded` |
+| **Costo** | chiamate LLM, token (prompt + completion), tempo wall-clock |
+| **Struttura** | nodi del DAG, replan, eventi di backtracking (nelle tracce) |
+
+### Cosa ci aspettiamo (H1–H4)
+
+Aspettative da **misurare**, non da assumere:
+
+| | Aspettativa |
+|---|---|
+| **H1** | A parità di modello, `dynamic` migliora l'accuratezza vs `direct` / `cot` / `react` sui task multi-step |
+| **H2** | Generazione dinamica degli agenti batte `static_mas` (ruoli hardcoded) |
+| **H3** | Control plane (critic + backtracking + budget) riduce cascade error e loop → ablation `dynamic_nocritic` peggiora |
+| **H4** | Il guadagno costa di più (chiamate / token / latenza): curva accuratezza–costo |
+
+### Come funziona la valutazione finale
+
+**Disegno A/B appaiato:** stesso modello, stessi problemi (`Benchmark.load(limit, seed)`), stesso `Budget`,
+stesso parsing e stesso valutatore. Campione deterministico: stesso `seed` → stesso sottoinsieme per tutti.
+
+**Sistemi** (in ogni run principale):
+
+| Nome | Ruolo | Chiamate tipiche |
 |---|---|---:|
-| `direct` | baseline: 1 chiamata, risposta diretta | 1 |
-| `cot` | baseline: 1 chiamata, chain-of-thought | 1 |
-| `react` | baseline: singolo agente ReAct con tool concessi dalla policy del dominio | 2–6 |
-| `static_mas` | baseline: MAS a **ruoli statici** hardcoded (analista → esecutore → revisore) | 3 |
-| **`dynamic`** | **proposto**: DAG + agenti generati + critic + backtracking + replan | 6–25 |
-| `dynamic_nocritic` | ablation: senza critic / backtracking / replan | 4–10 |
-| `dynamic_nodag` | ablation: nessuna decomposizione (1 nodo), agente comunque generato | 3–8 |
-| `dynamic_static_agents` | ablation: DAG + critic ma agenti **template generici** (nessuna generazione) | 5–20 |
-| `dynamic_planreview` | variante: con Plan Observer prima dell'esecuzione | +1 |
+| `direct` | baseline: risposta diretta | 1 |
+| `cot` | baseline: chain-of-thought | 1 |
+| `react` | baseline: ReAct + tool di dominio | 2–6 |
+| `static_mas` | baseline: MAS a ruoli statici | 3 |
+| **`dynamic`** | proposto: DAG + agenti generati + critic + backtracking + replan | 6–25 |
+| `dynamic_nocritic` / `dynamic_nodag` / `dynamic_static_agents` / `dynamic_planreview` | ablation: isolano critic, DAG, generazione agenti, Plan Observer | — |
 
-Ogni ablation isola un componente: confrontandola con `dynamic` si misura il suo contributo marginale.
+**Benchmark e scoring:**
 
----
+| Benchmark | Dominio | Come si decide “corretto” |
+|---|---|---|
+| `builtin-code`, `humaneval`, `mbpp` | codice | harness in sandbox (`check()` / `assert` / test incorporati) |
+| `builtin-math`, `gsm8k` | math | confronto numerico sulla risposta estratta |
 
-## 📊 Benchmark e metriche
+**Protocollo tipico:** smoke (`pytest` + `--mock`) → pilot `builtin-*` → esperimento principale
+`humaneval` + `gsm8k` (N ≥ 100, ≥ 3 seed) → ablation `dynamic_*` sugli stessi problemi → analisi tracce.
+Esempio:
 
-| Benchmark | Tipo | Valutazione | Note |
-|---|---|---|---|
-| `builtin-code` | codice (8 problemi) | esecuzione di test in sandbox | offline, inclusi nel repo, **validati** dai test |
-| `builtin-math` | matematica (10 problemi) | confronto numerico | offline, word problem multi-step |
-| `humaneval` | codice (164) | `check()` ufficiale in sandbox | richiede `.[datasets]` |
-| `mbpp` | codice (sanitized) | `assert` in sandbox | richiede `.[datasets]` |
-| `gsm8k` | matematica (test) | confronto numerico | richiede `.[datasets]` |
+```bash
+.venv/bin/dmas bench --benchmarks humaneval,gsm8k --limit 100 --seed 0 \
+    --solvers direct,cot,react,static_mas,dynamic --out results/main_s0
+.venv/bin/dmas report results/main_s0   # REPORT.md + summary.csv
+```
 
-**Metriche** per ogni (sistema, problema): correttezza, chiamate LLM, token (prompt/completion), tempo, numero di
-nodi, replan, stato (`ok / degraded / failed / budget_exceeded`).
-**Statistica** (solo libreria standard, vedi [`stats.py`](src/dmas/stats.py)): intervallo di Wilson per
-l'accuratezza; **McNemar esatto** e **bootstrap appaiato** per le differenze tra sistemi (stessi problemi per tutti).
-Metodologia completa, minacce alla validità e protocollo consigliato: [`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md).
+**Report e statistica** ([`stats.py`](src/dmas/stats.py), stdlib only): Wilson 95% sull'accuratezza;
+McNemar esatto + bootstrap appaiato sulle differenze tra sistemi; medie di costo per sistema.
+I run sono riprendibili sulla stessa `--out`.
 
 ---
 
